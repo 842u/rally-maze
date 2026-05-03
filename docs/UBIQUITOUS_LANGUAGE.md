@@ -26,6 +26,13 @@
 | **WiFiSink**   | A Sink that delivers Binary Frames to an MCU over a TCP/WiFi connection   | Network sink           |
 | **WSSink**     | A Sink that delivers TelemetryFrames as JSON to a browser over WebSocket  | Browser sink, web sink |
 
+## Hardware Platforms
+
+| Term        | Definition                                                                              | Aliases to avoid         |
+| ----------- | --------------------------------------------------------------------------------------- | ------------------------ |
+| **STM32**   | The wired MCU platform connected to the Hub via USB serial (SerialSink)                 | Nucleo, STM, wired MCU   |
+| **ESP32**   | The WiFi MCU platform connected to the Hub over TCP (WiFiSink)                          | ESP, wireless MCU        |
+
 ## Relationships
 
 - A **Hub** contains one or more **Sinks**
@@ -34,6 +41,8 @@
 - A **SerialSink** and **WiFiSink** encode the **TelemetryFrame** as a **Binary Frame**
 - A **WSSink** encodes the **TelemetryFrame** as JSON
 - **Firmware** consumes **Binary Frames** and has no knowledge of **TelemetryFrame** or the Hub internals
+- The **STM32** platform runs **Firmware** that receives **Binary Frames** from the **SerialSink**
+- The **ESP32** platform runs **Firmware** that receives **Binary Frames** from the **WiFiSink**
 
 ## Example dialogue
 

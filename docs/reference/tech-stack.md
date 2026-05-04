@@ -27,20 +27,22 @@ See [ADR-006](../adr/ADR-006-hub-toolchain.md) for the rationale behind these ch
 
 Two hardware platforms are used. Each maps to a distinct sink type in the Hub.
 
-| Platform | Sink       | Language | RTOS / HAL | IDE / Toolchain            |
-| -------- | ---------- | -------- | ---------- | -------------------------- |
-| STM32    | SerialSink | C        | STM32 HAL  | VSCode + STM32CubeIDE ext. |
-| ESP32    | WiFiSink   | C        | FreeRTOS   | VSCode + ESP-IDF ext.      |
+| Platform | Board                      | Sink       | Language | RTOS / HAL | IDE / Toolchain            |
+| -------- | -------------------------- | ---------- | -------- | ---------- | -------------------------- |
+| STM32    | Nucleo64 L476RG            | SerialSink | C        | STM32 HAL  | VSCode + STM32CubeIDE ext. |
+| ESP32    | ESP32-S3-WROOM-1-N16R8     | WiFiSink   | C        | FreeRTOS   | VSCode + ESP-IDF ext.      |
 
-**STM32** is used for the wired USB serial connection to the Hub. Firmware is written in C using STM32 HAL drivers, developed with the official STM32CubeIDE VSCode extension.
+**STM32** is used for the wired USB serial connection to the Hub. Firmware is written in C using STM32 HAL drivers, developed with the official STM32CubeIDE VSCode extension. The Nucleo64 L476RG is the development board.
 
-**ESP32** is used for the WiFi TCP connection to the Hub. Firmware is written in C on top of FreeRTOS (provided by ESP-IDF), developed with the ESP-IDF VSCode extension.
+**ESP32** is used for the WiFi TCP connection to the Hub. Firmware is written in C on top of FreeRTOS (provided by ESP-IDF), developed with the ESP-IDF VSCode extension. The ESP32-S3-WROOM-1-N16R8 is the development module.
 
 PlatformIO was considered and rejected — see [ADR-005](../adr/ADR-005-firmware-toolchain.md).
 
+Both firmware targets receive Binary Frames over their respective transports. See [binary-frame-protocol.md](binary-frame-protocol.md) for the wire format.
+
 ## Physical Outputs
 
-Hardware peripherals (LEDs, shift lights, displays) driven by the MCU firmware are not documented here. They will be covered in hardware-specific docs at a later stage.
+Hardware peripherals (LEDs, shift lights, displays) driven by the MCU firmware. The STM32 MVP uses the built-in LD2 LED (PA5) on the Nucleo64 board as the first output. External hardware (LED bars, shift light arrays) is a subsequent step.
 
 ## Web Dashboard
 

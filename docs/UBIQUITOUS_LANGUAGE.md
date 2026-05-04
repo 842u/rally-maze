@@ -2,13 +2,15 @@
 
 ## Data & Protocol
 
-| Term               | Definition                                                                                     | Aliases to avoid             |
-| ------------------ | ---------------------------------------------------------------------------------------------- | ---------------------------- |
-| **Telemetry**      | The stream of vehicle state data broadcast by the game over UDP                                | Game data, sensor data       |
-| **TelemetryFrame** | A single parsed snapshot of telemetry, typed and structured, produced once per UDP packet      | Packet, message, data frame  |
-| **UDP Packet**     | The raw binary payload sent by the game on each tick — the unparsed wire format                | Telemetry frame, game packet |
-| **Binary Frame**   | The compact binary encoding used when the Hub sends a TelemetryFrame to an MCU over serial/TCP | Binary packet, MCU message   |
-| **Field**          | A single named value within a TelemetryFrame (e.g. Speed, Gear, EngineRate)                    | Channel                      |
+| Term               | Definition                                                                                                                                                                           | Aliases to avoid             |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| **Telemetry**      | The stream of vehicle state data broadcast by the game over UDP                                                                                                                      | Game data, sensor data       |
+| **TelemetryFrame** | A single parsed snapshot of telemetry, typed and structured, produced once per UDP packet                                                                                            | Packet, message, data frame  |
+| **UDP Packet**     | The raw binary payload sent by the game on each tick — the unparsed wire format                                                                                                      | Telemetry frame, game packet |
+| **Binary Frame**   | The compact binary encoding used when the Hub sends a TelemetryFrame to an MCU over serial/TCP. Consists of a 4-byte sync header followed by 53 × float32 payload (216 bytes total). | Binary packet, MCU message   |
+| **Sync Header**    | The 4-byte magic value (`0x524D5A46`, ASCII `RMZF`) that prefixes every Binary Frame, allowing firmware to re-synchronize after a dropped connection or partial read                 | Magic bytes, framing header  |
+| **Field**          | A single named value within a TelemetryFrame (e.g. Speed, Gear, EngineRate)                                                                                                          | Channel                      |
+| **Field Index**    | The zero-based position of a Field within the Binary Frame payload (0–52); used by firmware to locate a specific value via pointer arithmetic                                        | Field offset, field ID       |
 
 ## Game Domain
 
@@ -43,6 +45,20 @@
 | **STM32** | The wired MCU platform connected to the Hub via USB serial (SerialSink) | Nucleo, STM, wired MCU |
 | **ESP32** | The WiFi MCU platform connected to the Hub over TCP (WiFiSink)          | ESP, wireless MCU      |
 
+## Physical Outputs
+
+| Term                | Definition                                                                                             | Aliases to avoid              |
+| ------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------- |
+| **Physical Output** | A hardware peripheral driven by firmware in response to telemetry (LED, display, shift light array)    | Output, peripheral, actuator  |
+| **Shift Light**     | A Physical Output (typically one or more LEDs) that activates when RPM reaches the Shift Threshold     | Rev indicator, shift LED      |
+| **Shift Threshold** | The RPM value at or above which the Shift Light activates; a compile-time constant in firmware for MVP | Shift point, redline, max RPM |
+
+## Firmware Internals
+
+| Term              | Definition                                                                                                                                         | Aliases to avoid              |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| **Frame Timeout** | The firmware state when no valid Binary Frame has been received within a defined window (2 s); all Physical Outputs are zeroed until frames resume | Disconnect, idle, signal loss |
+
 ## Hub Internals
 
 | Term                    | Definition                                                                                                       | Aliases to avoid            |
@@ -66,6 +82,11 @@
 - The **STM32** platform runs **Firmware** that receives **Binary Frames** from the **SerialSink**
 - The **ESP32** platform runs **Firmware** that receives **Binary Frames** from the **WiFiSink**
 - A **TelemetryFrame** contains one or more **Fields**; each **Field** maps to a position in the **UDP Packet**
+- Each **Field** in a **Binary Frame** has a **Field Index** (0-based integer); the index determines its byte offset in the payload
+- A **Binary Frame** payload contains 53 **Fields** at **Field Indices** 0–52
+- **Firmware** drives one or more **Physical Outputs** based on **Fields** extracted from a **Binary Frame**
+- A **Shift Light** compares the `rpm` **Field** (index 37) against the **Shift Threshold** to determine its state
+- **Firmware** enters **Frame Timeout** when no valid **Binary Frame** arrives within the timeout window; all **Physical Outputs** are zeroed
 - A **Stage** is divided into **Sectors**; a **Lap** (rallycross) follows the same structure
 
 ## Example dialogue
@@ -84,7 +105,15 @@
 
 > **Dev:** "Which **Fields** does the **SerialSink** include in the **Binary Frame**?"
 
-> **Domain expert:** "The **SerialSink** gets the whole **TelemetryFrame** — it decides what goes into the **Binary Frame** based on what the **Firmware** needs. For shift lights you only need RPM and gear, not suspension or **Sector** times."
+> **Domain expert:** "The **SerialSink** gets the whole **TelemetryFrame** — it decides what goes into the **Binary Frame** based on what the **Firmware** needs. For a **Shift Light** you only need the `rpm` **Field** (at **Field Index** 37) and gear, not suspension or **Sector** times."
+
+> **Dev:** "How does **Firmware** know where to find RPM in the **Binary Frame**?"
+
+> **Domain expert:** "Each **Field** has a fixed **Field Index** in the payload — RPM is always index 37, four bytes after the **Sync Header**. The **Firmware** reads `float32` at `header_size + field_index × 4`. That mapping is the contract between Hub and **Firmware**."
+
+> **Dev:** "What happens to the **Shift Light** if the USB cable is unplugged mid-stage?"
+
+> **Domain expert:** "**Firmware** tracks the last time a valid **Binary Frame** arrived. After 2 seconds with nothing, it enters **Frame Timeout** and zeros all **Physical Outputs** — the **Shift Light** goes dark. When **Binary Frames** resume, outputs update on the next received frame."
 
 > **Dev:** "If I add a new display target, do I touch the **Hub** core?"
 
@@ -99,3 +128,4 @@
 - **"packet"** was used loosely for both the raw UDP payload and the Binary Frame sent to the MCU. Use **UDP Packet** for the game's wire format and **Binary Frame** for the Hub-to-MCU encoding exclusively.
 - **"channel"** is Codemasters' term for a telemetry value in their Custom UDP XML format. In our codebase use **Field** instead — "channel" has no meaning outside the game's config files.
 - **"lap"** means different things in each game mode: in rally it loosely refers to a **Stage**; in rallycross it is a distinct timed circuit. Qualify with the mode when ambiguous (e.g. "rallycross lap").
+- **"timeout"** is overloaded: the Hub has **Idle** (no UDP Packets for 10 s, Hub-side); firmware has **Frame Timeout** (no Binary Frames for 2 s, MCU-side). These are independent states on different sides of the transport. Always qualify which side you mean.

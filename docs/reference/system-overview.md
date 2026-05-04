@@ -104,3 +104,6 @@ The Hub is configured via `config.json` at startup:
 - [ADR-002](../adr/ADR-002-nodejs-typescript-hub.md) — Node.js/TypeScript for the Hub
 - [ADR-003](../adr/ADR-003-per-sink-throttling.md) — Per-sink throttling
 - [ADR-004](../adr/ADR-004-monorepo-structure.md) — Monorepo structure
+- [ADR-007](../adr/ADR-007-binary-frame-sync-header.md) — Binary frame sync header
+- [ADR-008](../adr/ADR-008-stm32-firmware-mvp.md) — STM32 firmware MVP scope
+- [binary-frame-protocol.md](binary-frame-protocol.md) — wire format field index reference

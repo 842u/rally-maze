@@ -19,7 +19,8 @@ hub/
     ├── sinks/
     │   ├── sink.ts        # Sink interface
     │   ├── serial.ts      # SerialSink
-    │   └── wifi.ts        # WiFiSink
+    │   ├── wifi.ts        # WiFiSink
+    │   └── encode-frame.ts # Binary Frame encoder (authoritative field list)
     └── types/
         └── telemetry.ts   # TelemetryFrame type
 ```
@@ -134,9 +135,11 @@ The Hub is unaware of individual sink failures and continues running. Other sink
 
 ## Wire format
 
-Both SerialSink and WiFiSink use the same binary wire format: a fixed-layout frame of `float32` fields packed little-endian, in the same field order as `TelemetryFrame`. No framing bytes, no length prefix for MVP.
+Both SerialSink and WiFiSink use the same binary wire format: a 4-byte sync header (`0x524D5A46`, ASCII `RMZF`) followed by 53 × `float32` little-endian values, for a total of 216 bytes per frame.
 
-The MCU firmware expects this exact layout. Any change to the field set or order must be coordinated across Hub and firmware simultaneously (the monorepo structure supports this — see [ADR-004](../adr/ADR-004-monorepo-structure.md)).
+The sync header allows firmware to re-synchronize after a reconnect or partial read without needing to tear down the connection. See [ADR-007](../adr/ADR-007-binary-frame-sync-header.md) for the rationale.
+
+The authoritative field list and byte layout are documented in [binary-frame-protocol.md](binary-frame-protocol.md). The encoder lives in `hub/src/sinks/encode-frame.ts`. Any change to the field set or order must be coordinated across Hub and firmware simultaneously (the monorepo structure supports this — see [ADR-004](../adr/ADR-004-monorepo-structure.md)).
 
 ## Transport details
 
@@ -162,5 +165,7 @@ Hub registers `process.on('SIGINT')` and `process.on('SIGTERM')` handlers that:
 - [ADR-002](../adr/ADR-002-nodejs-typescript-hub.md) — Node.js/TypeScript choice
 - [ADR-003](../adr/ADR-003-per-sink-throttling.md) — per-sink throttling
 - [ADR-006](../adr/ADR-006-hub-toolchain.md) — specific toolchain choices
+- [ADR-007](../adr/ADR-007-binary-frame-sync-header.md) — binary frame sync header
+- [binary-frame-protocol.md](binary-frame-protocol.md) — wire format field index reference
 - [telemetry-frame.md](telemetry-frame.md) — TelemetryFrame field reference
 - [dr2-packet-structure.md](dr2-packet-structure.md) — UDP packet byte layout

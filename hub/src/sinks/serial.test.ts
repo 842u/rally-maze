@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 // --- SerialPort mock ---
 
 const { MockSerialPort, mockWrite, mockOpen, mockClose, getMockPort } = vi.hoisted(() => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { EventEmitter } = require('node:events') as typeof import('node:events');
   const mockWrite = vi.fn();
   const mockOpen = vi.fn((_callback: (err: Error | null) => void) => _callback(null));
